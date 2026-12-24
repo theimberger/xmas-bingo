@@ -57,16 +57,40 @@ const generateRandomList = () => {
   return randomItems
 }
 
+let items = []
+let selected = [] // indexes into items
+
+function saveCard() {
+  const card = encodeURIComponent(JSON.stringify({ items, selected }))
+  document.cookie = `card=${card}; max-age=${60 * 60 * 24 * 365}; SameSite=Lax`
+}
+
+function loadCard() {
+  const cookie = document.cookie.split('; ').find((c) => c.startsWith('card='))
+  if (!cookie) return false
+  const card = JSON.parse(decodeURIComponent(cookie.slice('card='.length)))
+  items = card.items
+  selected = card.selected
+  return true
+}
+
 function toggleSelected(index) {
   const item = document.querySelector(`.grid__item[key='${index}']`)
   item.classList.toggle('selected')
+  selected = selected.includes(index)
+    ? selected.filter((i) => i !== index)
+    : [...selected, index]
+  saveCard()
 }
 
-let items = []
+function newCard() {
+  items = generateRandomList()
+  selected = [12] // free space
+  saveCard()
+  generateListHtml()
+}
 
 function generateListHtml() {
-  items = generateRandomList()
-  const selectedItems = ['They kiss (Free Space)']
   const existingMainElement = document.querySelector('main')
   const main = existingMainElement || document.createElement('main')
   main.innerHTML = `
@@ -75,18 +99,22 @@ function generateListHtml() {
       ${items.map((item, i) => `
         <div
           key=${i}
-          class='grid__item ${selectedItems.includes(item) ? 'selected' : ''}'
+          class='grid__item ${selected.includes(i) ? 'selected' : ''}'
           onclick='toggleSelected(${i})'
         >
           ${item}
         </div>
       `).join('')}
     </div>
-    <div class='reroll' onclick='generateListHtml()'>Reroll card</div>
+    <div class='reroll' onclick='newCard()'>Reroll card</div>
   `
   document.body.appendChild(main)
 }
 
 window.onload = () => {
-  generateListHtml()
+  if (loadCard()) {
+    generateListHtml()
+  } else {
+    newCard()
+  }
 }
